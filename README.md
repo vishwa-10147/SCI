@@ -1,235 +1,201 @@
-# Sensor Confidence Index (SCI): An Intelligent Framework for Dynamic Sensor Quality Assessment in Autonomous Vehicle Perception
+# Sensor Confidence Index (SCI)
+
+### An Intelligent Framework for Dynamic Sensor Quality Assessment in Autonomous Vehicle Perception
 
 [![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
 [![Jupyter](https://img.shields.io/badge/Jupyter-Notebooks-orange.svg)](https://jupyter.org/)
-[![Dataset](https://img.shields.io/badge/Dataset-KITTI%20Raw-green.svg)](http://www.cvlibs.net/datasets/kitti/)
-[![Status](https://img.shields.io/badge/Status-Research%20Paper-purple.svg)]()
+[![Dataset](https://img.shields.io/badge/Dataset-KITTI%20Raw-green.svg)](https://www.cvlibs.net/datasets/kitti/raw_data.php)
 
-> **Author:** K. Vishwa  
-> **Affiliation:** Department of Computer Science and Engineering, Mahatma Gandhi Institute of Technology (MGIT), Hyderabad – 500075, Telangana, India  
-> **Contact:** [vishwa9821@gmail.com](mailto:vishwa9821@gmail.com)  
+> **Author:** K. Vishwa (Kokkireni Vishwa) · Department of Computer Science and Engineering, Mahatma Gandhi Institute of Technology (A), Hyderabad, India
+> **Guide:** Dr. P. Poornima, Assistant Professor, Department of CSE, MGIT
 
 ---
 
-## 📌 Abstract
+## Overview
 
-Autonomous vehicle (AV) perception relies heavily on multi-sensor setups incorporating **GPS, IMU, and Camera** sensors to perceive complex environments and estimate ego-vehicle states. However, real-world disturbances—such as satellite signal multipath, IMU sensor drift, image blur, and extreme lighting changes—frequently degrade individual sensor measurements. Conventional sensor fusion algorithms (e.g., standard Extended Kalman Filters) typically assume fixed sensor reliability and static noise covariances, rendering them susceptible to estimation drift when sensors degrade.
+Autonomous vehicles fuse **GPS, IMU and camera** data, but each sensor's reliability changes from moment to moment:
+- GPS suffers from multipath and lost satellites.
+- The IMU drifts.
+- The camera blurs or is badly lit.
 
-This repository presents the official implementation of the **Sensor Confidence Index (SCI)** framework. SCI continuously assesses the real-time quality of heterogeneous sensor streams, aggregates multi-modal metrics into a normalized confidence score $[0, 1]$, dynamically calculates adaptive sensor weights, and updates the measurement covariance matrix $R_k$ within an **Adaptive Extended Kalman Filter (AEKF)**. Validated on the benchmark **KITTI Raw Dataset**, the SCI-AEKF framework demonstrates superior localization accuracy, enhanced trajectory smoothness, and robust fault-tolerance under dynamic environmental conditions.
+Conventional EKF fusion assumes every sensor is equally and permanently reliable.
+
+**SCI** measures each sensor's quality on every frame and turns it into a normalized confidence score in `[0, 1]`. It then converts those confidences into adaptive fusion weights. The weights scale the measurement covariance of an Adaptive Extended Kalman Filter (AEKF), so degraded sensors automatically count for less.
+
+This repository contains:
+- the 13 notebooks that implement the pipeline on **KITTI Raw**;
+- the paper;
+- the figures;
+- technical documentation.
 
 ---
 
-## ✨ Key Features & Highlights
+## Highlights
 
-- 🎯 **Multi-Modal Sensor Quality Metrics (SQM):** Context-aware metrics computed for heterogeneous sensors (GPS position/velocity variance & satellite availability; IMU acceleration stability, gyro noise & jerk; Camera blur, brightness, contrast & edge density).
-- ⚖️ **Dynamic Sensor Confidence Index (SCI):** Unified scalar representation of sensor reliability bounded in $[0, 1]$ computed frame-by-frame.
-- 🔀 **Adaptive Weight Estimation (AWE):** Frame-level weight normalization ($\sum w_i = 1$) ensuring sensors with superior quality dominate state estimation while degraded sensors are scaled down smoothly.
-- 🔄 **Adaptive Measurement Covariance ($R_k$ Update):** Real-time adjustment of measurement covariance inverse to sensor confidence ($R_k \propto 1/w$), seamlessly integrating confidence into Kalman Filtering without artificial cutoffs.
-- 🧪 **End-to-End Reproducible Pipeline:** 13 structured Jupyter Notebooks covering dataset validation, raw preprocessing, metric extraction, state estimation, publication figure generation, and statistical evaluation.
+- **Sensor Quality Metrics (SQM):**
+  - 5 GPS metrics: position, velocity and satellite quality, plus position-mode and velocity-mode quality.
+  - 3 IMU metrics: acceleration stability, gyroscope stability and jerk quality.
+  - 4 camera metrics: blur, brightness, contrast and edge density.
+- **Sensor Confidence Index:** a weighted sum of the normalized metrics gives each sensor a confidence in `[0, 1]`.
+- **Adaptive Weight Estimation (AWE):** `w_s = C_s / Σ C`, so the weights always sum to 1.
+- **Adaptive EKF:** the measurement covariance is `R_k = diag(1/w_GPS, 1/w_GPS, 1/w_IMU, 1/w_IMU, 1/w_IMU)`, so a low-confidence sensor gets a large variance.
+- **Full notebook pipeline:**
+  - dataset validation;
+  - SQM, SCI, AWE and the AEKF;
+  - a baseline EKF and a comparison against it;
+  - statistics and paper assets.
 
 ---
 
-## 🏗️ System Architecture
+## Architecture
 
-The SCI framework operates in five sequential modules: **Data Preparation $\rightarrow$ SQM Extraction $\rightarrow$ SCI Computation $\rightarrow$ Adaptive Weighting (AWE) $\rightarrow$ AEKF State Estimation**.
+| High-level architecture | Data flow diagram |
+|:---:|:---:|
+| ![Architecture](Figures/paper-1-HightLevelArch.png) | ![DFD](Figures/DFD-PAPER-1.png) |
 
-### High-Level Architecture Diagram
-![High-Level Architecture](Figures/paper-1-HightLevelArch.png)
-
-### Data Flow Diagram (DFD)
-![Data Flow Diagram](Figures/DFD-PAPER-1.png)
-
-### Internal Workflow Pipeline
 ```mermaid
-flowchart TD
-    subgraph Data Input
-        A1[GPS Data: Lat, Lon, Alt, Satellites]
-        A2[IMU Data: Accel, Gyro, Jerk]
-        A3[Camera Data: RGB Images]
-    end
-
-    subgraph Sensor Quality Metrics SQM
-        B1[GPS Metrics: Pos/Vel Quality, Sat Count]
-        B2[IMU Metrics: Accel/Gyro Stability, Jerk]
-        B3[Camera Metrics: Laplacian Blur, Brightness, Contrast, Edges]
-    end
-
-    subgraph Confidence & Weighting
-        C1[SCI Calculation: Weighted Normalization [0, 1]]
-        C2[AWE Module: Dynamic Weight Vector w_k]
-    end
-
-    subgraph Adaptive Filtering
-        D1[Adaptive Measurement Covariance R_k = R_0 / w_k]
-        D2[Adaptive Extended Kalman Filter AEKF]
-    end
-
-    subgraph Output
-        E1[Robust Vehicle Trajectory & State Estimate]
-    end
-
-    A1 --> B1
-    A2 --> B2
-    A3 --> B3
-
-    B1 --> C1
-    B2 --> C1
-    B3 --> C1
-
-    C1 --> C2
-    C2 --> D1
-    D1 --> D2
-    D2 --> E1
+flowchart LR
+    A[KITTI Raw<br/>GPS · IMU · Camera] --> B[Dataset validation<br/>& preparation]
+    B --> C1[GPS SQM]
+    B --> C2[IMU SQM]
+    B --> C3[Camera SQM]
+    C1 --> D[Sensor Confidence Index]
+    C2 --> D
+    C3 --> D
+    D --> E[Adaptive Weight Estimation]
+    E --> F["Adaptive R_k = R / w"]
+    F --> G[Adaptive EKF]
+    G --> H[Evaluation vs. standard EKF]
 ```
 
 ---
 
-## 📐 Mathematical Formulation
+## Method
 
-### 1. Sensor Quality Metrics (SQM)
-For each sensor modality $s \in \{\text{GPS}, \text{IMU}, \text{Camera}\}$, individual quality indicators $Q_{s, i}$ are extracted and normalized to $[0, 1]$:
-- **GPS Metrics:** $Q_{\text{pos}}$ (position stability), $Q_{\text{vel}}$ (velocity variance), $Q_{\text{sat}}$ (satellite availability count).
-- **IMU Metrics:** $Q_{\text{accel\_stab}}$ (acceleration windowed variance), $Q_{\text{gyro\_stab}}$ (angular rate stability), $Q_{\text{jerk}}$ (jerk magnitude consistency).
-- **Camera Metrics:** $Q_{\text{blur}}$ (Laplacian variance $\sigma^2_{\text{Lap}}$), $Q_{\text{brightness}}$ (histogram mean $\mu_I$), $Q_{\text{contrast}}$ (standard deviation $\sigma_I$), $Q_{\text{edge}}$ (Sobel edge density).
+| Stage | Formula / rule | Notebook |
+|---|---|---|
+| SQM normalization | `normalize_high` if larger is better, `normalize_low` if smaller is better, to `[0, 1]` | 03 |
+| GPS confidence | `0.30·pos + 0.25·vel + 0.20·sat + 0.15·pos_mode + 0.10·vel_mode` | 04 |
+| IMU confidence | `0.40·acc_stab + 0.35·gyro_stab + 0.25·jerk` | 04 |
+| Camera confidence | `0.35·blur + 0.25·edge + 0.20·brightness + 0.20·contrast` | 04 |
+| Adaptive weights | `w_s = C_s / (C_GPS + C_IMU + C_cam)` | 05 |
+| AEKF | state `[x, y, vx, vy, yaw]`, `Q = diag(0.10, 0.10, 0.05, 0.05, 0.01)`, `R_k` from the weights | 06 |
 
-### 2. Sensor Confidence Index (SCI) Computation
-The composite confidence score $\text{SCI}_s(k)$ for sensor modality $s$ at frame $k$ is given by:
-
-$$\text{SCI}_s(k) = \sum_{i=1}^{M_s} \alpha_{s,i} \cdot \bar{Q}_{s,i}(k), \quad \text{where } \sum_{i=1}^{M_s} \alpha_{s,i} = 1, \quad \text{SCI}_s(k) \in [0, 1]$$
-
-### 3. Adaptive Weight Estimation (AWE)
-Frame-level fusion weights $w_s(k)$ are dynamically normalized across all active modalities:
-
-$$w_s(k) = \frac{\text{SCI}_s(k)}{\sum_{m \in \{\text{GPS, IMU, Cam}\}} \text{SCI}_m(k)}, \quad \text{such that } \sum_{s} w_s(k) = 1$$
-
-### 4. Adaptive Covariance Matrix & AEKF Update
-The measurement noise covariance matrix $R_k$ in the AEKF measurement update step is dynamically scaled inversely proportional to the sensor weight:
-
-$$R_k(s) = \frac{R_{0, s}}{w_s(k)}$$
-
-When a sensor degrades ($\text{SCI}_s \to 0 \implies w_s \to 0$), its measurement variance $R_k(s) \to \infty$, automatically suppressing unreliable observations in state updates without hard thresholding.
+See [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md) for the equations, the input and output of every notebook, and the data paths.
 
 ---
 
-## 📂 Repository Structure
+## Results
+
+### Dataset validation
+
+All 9 synchronized `2011_09_26` drives pass validation, with 0 missing frames. The analysis pipeline runs on **drive 0022** (800 frames).
+
+### Adaptive EKF vs. standard EKF (drive 0022)
+
+| Metric | Standard EKF | Adaptive EKF (SCI) |
+|---|---:|---:|
+| RMSE x (m) | **0.176** | 0.203 |
+| RMSE y (m) | **0.189** | 0.210 |
+| RMSE vx (m/s) | **0.336** | 0.521 |
+| RMSE vy (m/s) | **0.246** | 0.372 |
+| RMSE yaw | **0.594** | 1.100 |
+
+**What these results mean:**
+
+- The SCI and AWE modules behave as intended:
+  - The confidence of each sensor changes frame by frame.
+  - The camera weight drops during visual degradation, around frames 180–220 and 700–740.
+  - The IMU and GPS then take a larger share of the weight.
+- On error metrics, however, this first-stage evaluation does **not** show an improvement over the fixed-covariance EKF. There are two reasons:
+  - **The reference is not independent.** The filter's measurement and its reference both come from the OXTS solution.
+  - **No degradation is injected,** so adaptive trust has nothing to gain.
+
+The follow-up project **[CAMSF](https://github.com/vishwa-10147/CAMSF)** fixes both issues:
+- It adds seeded GPS degradation, keeps the pristine OXTS trajectory as ground truth and uses a fixed-noise baseline.
+- With these changes, the confidence-driven EKF improves RMSE in **8 of 9 drives** (by up to **15.8 %**).
+
+---
+
+## Repository structure
 
 ```
-.
+SCI/
+├── README.md
+├── requirements.txt
 ├── paper/
-│   ├── Sensor Confidence Index.docx      # Complete research manuscript
-│   └── refenrencess.docx                # Complete list of references
-├── Notebooks/
-│   ├── 01_Dataset_Validation.ipynb      # KITTI dataset validation & alignment
-│   ├── 02_Raw_Data_Preparation.ipynb    # Data cleaning & coordinate transformations
-│   ├── 02A_OXTS_Inspection.ipynb        # OXTS RT3003 packet inspection & parsing
-│   ├── 03_Sensor_Quality_Metrics_(SQM).ipynb  # Computation of GPS, IMU, & Camera SQMs
-│   ├── 04_Sensor_Confidence_Index_(SCI).ipynb # Frame-by-frame SCI score calculation
-│   ├── 05_Adaptive_Weight_Estimation_(AWE).ipynb # Dynamic weight normalization
-│   ├── 06_Adaptive_Extended_Kalman_Filter_(AEKF).ipynb # AEKF state estimation & filtering
-│   ├── 07_Performance_Evaluation.ipynb  # Error metrics (RMSE, MAE, Position/Vel/Yaw)
-│   ├── 08_Standard_EKF_Baseline.ipynb   # Baseline EKF with static covariance
-│   ├── 09_Comparative_Performance_Analysis.ipynb # AEKF vs. Baseline EKF benchmarking
-│   ├── 10_Publication_Figures.ipynb     # Automated generation of Figures 1-17
-│   ├── 11_Statistical_Analysis.ipynb    # Paired t-tests & confidence interval analysis
-│   └── 12_Paper_Assets_Generator.ipynb  # Export tables & figure captions for manuscript
-├── Figures/                             # Publication-ready high-res figures (.png)
-│   ├── paper-1-HightLevelArch.png       # High-Level Architecture diagram
-│   ├── Papaer-1-Internal -flow0Diagram.png # Detailed internal flow diagram
-│   ├── DFD-PAPER-1.png                  # Data Flow Diagram
-│   ├── Fig 1.png - Fig 12.png           # Paper figures & performance plots
-├── Results/                             # Output directory for CSV benchmarks & logs
-├── reference_papers/                    # Reference literature & domain studies
-└── README.md                            # Main project documentation
+│   ├── SCI_Paper.pdf              # Research paper
+│   ├── SCI_Paper.docx             # Research paper, editable
+│   └── SCI_References.docx        # Reference list
+├── docs/
+│   └── DOCUMENTATION.md           # Technical documentation
+├── Notebooks/                     # 13 pipeline notebooks (run in order)
+│   ├── 01_Dataset_Validation.ipynb
+│   ├── 02_Raw_Data_Preparation.ipynb
+│   ├── 02A_OXTS_Inspection.ipynb
+│   ├── 03_Sensor_Quality_Metrics_(SQM).ipynb
+│   ├── 04_Sensor_Confidence_Index_(SCI).ipynb
+│   ├── 05_Adaptive_Weight_Estimation_(AWE).ipynb
+│   ├── 06_Adaptive_Extended_Kalman_Filter_(AEKF).ipynb
+│   ├── 07_Performance_Evaluation.ipynb
+│   ├── 08_Standard_EKF_Baseline.ipynb
+│   ├── 09_Comparative_Performance_Analysis.ipynb
+│   ├── 10_Publication_Figures.ipynb
+│   ├── 11_Statistical_Analysis.ipynb
+│   └── 12_Paper_Assets_Generator.ipynb
+├── Figures/                       # Architecture, DFD, internal flow and paper figures (Fig 1–12)
+├── Results/                       # (empty) generated outputs are written outside the repo
+└── reference_papers/              # Base paper: Mitigating GPS spoofing in AVS
 ```
 
 ---
 
-## 🚀 Execution & Reproduction Pipeline
-
-The execution pipeline is organized sequentially across 13 Jupyter Notebooks. To reproduce all paper results and figures:
-
-| Step | Notebook | Description | Key Output |
-| :--- | :--- | :--- | :--- |
-| **01** | `01_Dataset_Validation.ipynb` | Validates timestamps, synchronized frames, and KITTI dataset integrity. | Validation Summary |
-| **02** | `02_Raw_Data_Preparation.ipynb` | Extracts, cleans, and transforms raw OXTS and image frames. | Prepared Raw CSVs |
-| **02A**| `02A_OXTS_Inspection.ipynb` | Detailed analysis of OXTS RT3003 GPS/IMU navigation packets. | Navigation Trajectory |
-| **03** | `03_Sensor_Quality_Metrics_(SQM).ipynb` | Computes individual quality metrics for GPS, IMU, and Camera. | `sensor_quality_metrics.csv` |
-| **04** | `04_Sensor_Confidence_Index_(SCI).ipynb` | Calculates normalized scalar confidence indices for each sensor modality. | `sensor_confidence_index.csv` |
-| **05** | `05_Adaptive_Weight_Estimation_(AWE).ipynb` | Computes dynamic sensor weights ($w_{\text{GPS}}, w_{\text{IMU}}, w_{\text{Cam}}$). | `adaptive_sensor_weights.csv` |
-| **06** | `06_Adaptive_Extended_Kalman_Filter_(AEKF).ipynb` | Runs the AEKF with dynamic measurement covariance matrix $R_k$. | `aekf_estimated_trajectory.csv` |
-| **07** | `07_Performance_Evaluation.ipynb` | Calculates RMSE, MAE, Position Error, Velocity Error, and Yaw Error. | `performance_evaluation.csv` |
-| **08** | `08_Standard_EKF_Baseline.ipynb` | Executes static-covariance EKF as a baseline benchmark. | `standard_ekf_trajectory.csv` |
-| **09** | `09_Comparative_Performance_Analysis.ipynb` | Benchmarks AEKF performance against baseline EKF. | `comparison_results.csv` |
-| **10** | `10_Publication_Figures.ipynb` | Automatically generates all 17 high-resolution publication plots. | `Figures/*.png` |
-| **11** | `11_Statistical_Analysis.ipynb` | Performs paired t-tests, standard deviation, and confidence interval analysis. | `Statistics/Summary.csv` |
-| **12** | `12_Paper_Assets_Generator.ipynb` | Exports publication tables, LaTeX equation listings, and captions. | `PaperAssets/` |
-
----
-
-## 📊 Experimental Results
-
-### Evaluation Benchmark (KITTI Dataset)
-
-The proposed **SCI-AEKF** framework was evaluated against raw GPS and a conventional fixed-covariance Extended Kalman Filter (EKF). 
-
-- **Trajectory Estimation:** The AEKF smoothly suppresses high-frequency GPS noise and IMU drift, yielding highly consistent localization trajectories even during camera visual degradation (illumination shifts/motion blur around frames 180–220 and 700–740).
-- **Dynamic Weight Adaptation:** The AWE module dynamically reallocates weights to reliable sensors, automatically lowering camera weight during visual blur while prioritizing stable IMU inertial data and valid GNSS fixes.
-
-![Internal Flow Diagram](Figures/Papaer-1-Internal%20-flow0Diagram.png)
-
----
-
-## 💻 Environment Setup & Quickstart
-
-### Prerequisites
-- Python 3.8 or higher
-- Jupyter Lab / Jupyter Notebook
-
-### Dependencies
-Install the required packages using `pip`:
+## Getting started
 
 ```bash
-pip install numpy pandas scipy opencv-python matplotlib seaborn jupyter
+git clone https://github.com/vishwa-10147/SCI.git
+cd SCI
+pip install -r requirements.txt
+jupyter lab
 ```
 
-### Running the Project
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/vishwa-10147/SCI.git
-   cd SCI
-   ```
-
-2. **Launch Jupyter Lab:**
-   ```bash
-   jupyter lab
-   ```
-
-3. **Run Notebooks in sequence:**  
-   Execute notebooks `01` through `12` in the `Notebooks/` directory to generate data metrics, run the AEKF filter, and produce all paper assets and figures.
+1. Download the KITTI Raw `2011_09_26` synchronized drives and their OXTS data from <https://www.cvlibs.net/datasets/kitti/raw_data.php>.
+2. In the first cell of each notebook, set `KITTI_ROOT` to your KITTI folder and `PROJECT` to the folder where generated data should go. Both default to `D:\Research\...`.
+3. Run the notebooks `01` → `12` in order. Each one writes CSVs to `PROJECT/ProcessedData/`, and the next one reads them.
 
 ---
 
-## 📝 Citation
+## Paper and documentation
 
-If you use this codebase, dataset preparation scripts, or the SCI framework in your research, please cite our paper:
+| Document | Link |
+|---|---|
+| Paper — *Sensor Confidence Index (SCI): An Intelligent Framework for Dynamic Sensor Quality Assessment in Autonomous Vehicle Perception* | [`paper/SCI_Paper.pdf`](paper/SCI_Paper.pdf) · [`.docx`](paper/SCI_Paper.docx) |
+| References | [`paper/SCI_References.docx`](paper/SCI_References.docx) |
+| Technical documentation | [`docs/DOCUMENTATION.md`](docs/DOCUMENTATION.md) |
+| Base paper | [`reference_papers/`](reference_papers/) |
+
+---
+
+## Research series
+
+| # | Project | Focus |
+|---|---|---|
+| 1 | **SCI** (this repo) | Sensor quality metrics and confidence index |
+| 2 | [CAMSF](https://github.com/vishwa-10147/CAMSF) | Confidence-driven adaptive fusion and ML reliability prediction |
+| 3 | [CPL](https://github.com/vishwa-10147/CPL) | Temporal prediction of future localization reliability and risk-aware decisions |
+| — | [PLD](https://github.com/vishwa-10147/PLD) | Interactive dashboard for the research series |
+
+---
+
+## Citation
 
 ```bibtex
 @article{vishwa2026sci,
-  title={Sensor Confidence Index (SCI): An Intelligent Framework for Dynamic Sensor Quality Assessment in Autonomous Vehicle Perception},
-  author={Vishwa, K.},
-  journal={Department of Computer Science and Engineering, Mahatma Gandhi Institute of Technology (MGIT)},
-  year={2026},
-  address={Hyderabad, Telangana, India},
-  email={vishwa9821@gmail.com}
+  title  = {Sensor Confidence Index (SCI): An Intelligent Framework for Dynamic Sensor Quality Assessment in Autonomous Vehicle Perception},
+  author = {Vishwa, K.},
+  institution = {Department of Computer Science and Engineering, Mahatma Gandhi Institute of Technology (A), Hyderabad},
+  year   = {2026}
 }
 ```
 
----
-
-## 📬 Contact & Support
-
-For questions, feedback, or collaborations regarding the SCI framework:
-- **Author:** K. Vishwa
-- **Department:** Department of Computer Science and Engineering, MGIT, Hyderabad, India
-- **Email:** [vishwa9821@gmail.com](mailto:vishwa9821@gmail.com)
-- **GitHub Repository:** [vishwa-10147/SCI](https://github.com/vishwa-10147/SCI)
+**Contact:** K. Vishwa · [vishwa9821@gmail.com](mailto:vishwa9821@gmail.com)
