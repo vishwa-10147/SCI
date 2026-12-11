@@ -1,0 +1,10 @@
+Step,Description
+1,"Input GPS, IMU and Camera measurements"
+2,Compute Sensor Quality Metrics
+3,Estimate Sensor Confidence Index
+4,Compute Adaptive Sensor Weights
+5,Generate Adaptive Measurement Covariance
+6,Execute Adaptive EKF Prediction
+7,Perform Adaptive EKF Update
+8,Estimate Vehicle State
+9,Evaluate Filter Performance

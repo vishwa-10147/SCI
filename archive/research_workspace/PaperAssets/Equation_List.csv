@@ -1,0 +1,9 @@
+Equation,Description
+EQ1,Sensor Quality Metric (SQM)
+EQ2,Sensor Confidence Index (SCI)
+EQ3,Adaptive Weight Estimation
+EQ4,Adaptive Measurement Covariance
+EQ5,Prediction Step
+EQ6,Kalman Gain
+EQ7,State Update
+EQ8,Covariance Update

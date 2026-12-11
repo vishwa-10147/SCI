@@ -1,0 +1,18 @@
+Figure,Caption
+Figure 1,"Trajectory comparison between Raw GPS, Standard EKF and Adaptive EKF."
+Figure 2,Position error comparison across all frames.
+Figure 3,Velocity error comparison across all frames.
+Figure 4,Heading error comparison across all frames.
+Figure 5,RMSE comparison.
+Figure 6,MAE comparison.
+Figure 7,Position error distribution.
+Figure 8,Velocity error distribution.
+Figure 9,Heading error distribution.
+Figure 10,Sensor Confidence Index.
+Figure 11,Adaptive Sensor Weights.
+Figure 12,Average Sensor Confidence.
+Figure 13,Average Adaptive Weight.
+Figure 14,Dominant Sensor Timeline.
+Figure 15,Adaptive Weight Distribution.
+Figure 16,Confidence Distribution.
+Figure 17,Adaptive EKF improvement over Standard EKF.
